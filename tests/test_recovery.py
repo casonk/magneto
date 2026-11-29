@@ -120,7 +120,7 @@ def test_vpn_interface_identity_reads_kernel_index(tmp_path):
     assert vpn_interface_identity("wg9", tmp_path) is None
 
 
-def test_second_failed_reannounce_restarts_once_and_uses_fresh_client(tmp_path):
+def test_failed_reannounce_restarts_after_each_cooldown_and_uses_fresh_client(tmp_path):
     state_file = tmp_path / "recovery.json"
     first = FakeClient([_torrent(1)])
     reannounce_stalled(
@@ -165,6 +165,23 @@ def test_second_failed_reannounce_restarts_once_and_uses_fresh_client(tmp_path):
     )
     assert not result.restarted
     assert restarts == [True]
+
+    fourth = FakeClient([_torrent(1)])
+    fresh_again = FakeClient([_torrent(1)])
+    result = reannounce_stalled(
+        fourth,
+        vpn_interface="nordlynx",
+        state_file=state_file,
+        restart_service=lambda: restarts.append(True),
+        client_factory=lambda: fresh_again,
+        clock=lambda: NOW + 1202,
+        interface_identity=lambda _i: "7",
+        sleeper=lambda _seconds: None,
+    )
+    assert result.restarted
+    assert restarts == [True, True]
+    assert fourth.reannounced == []
+    assert fresh_again.reannounced == [1]
 
 
 def test_vpn_reconnect_restarts_stalled_daemon_immediately(tmp_path):

@@ -198,7 +198,6 @@ def reannounce_stalled(
         and previous.interface_identity == identity
         and previous.stalled_ids == stalled_ids
         and previous.reannounced_at is not None
-        and previous.restarted_at is None
     )
     last_restart = previous.last_restart_at if previous else None
     cooldown_elapsed = last_restart is None or now - last_restart >= restart_cooldown
