@@ -30,9 +30,10 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
   alert once per outage and recovery instead of restarting repeatedly.
 - Treat VPN recovery as process-level network recovery, not only tracker
   recovery: a long-running daemon can retain sockets from the old tunnel.
-  Escalate a failed reannounce or detected interface replacement to one guarded
-  daemon restart, wait for fresh RPC health, and persist a cooldown/incident
-  marker so automation cannot form a restart loop.
+  Escalate a failed reannounce or detected interface replacement to a guarded
+  daemon restart, wait for fresh RPC health, and rate-limit persistent recovery
+  attempts with a cooldown rather than suppressing them for the incident's
+  entire lifetime.
 - Two adjacent buttons that differ only by whether files are deleted ("Remove" vs "Cancel") are an
   accident waiting to happen. Label the consequence, and make the server require an explicit
   confirmation for the irreversible one rather than trusting the UI.
