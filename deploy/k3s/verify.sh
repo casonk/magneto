@@ -56,6 +56,19 @@ check() { # check <label> <command run in the verification pod>
 echo "--- identity:"
 check "no service-account token mounted" 'test ! -e /var/run/secrets/kubernetes.io'
 check "root filesystem is read-only"     '! touch /app/.write-probe'
+if kubectl -n "$NS" exec deploy/magneto-web -- sh -c 'test -w /var/lib/magneto' >/dev/null 2>&1; then
+  echo "ok    persistent settings directory is writable"
+else
+  echo "FAIL  persistent settings directory is not writable"
+  fail=1
+fi
+
+if [ "$(kubectl -n "$NS" get pvc magneto-settings -o jsonpath='{.status.phase}' 2>/dev/null)" = Bound ]; then
+  echo "ok    persistent settings claim is bound"
+else
+  echo "FAIL  persistent settings claim is not bound"
+  fail=1
+fi
 
 echo "--- the running pod, end to end:"
 if kubectl -n "$NS" exec deploy/magneto-web -- python3 -c "

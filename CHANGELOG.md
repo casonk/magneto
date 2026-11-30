@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Persist defaults saved from the K3s web UI in a dedicated volume claim so pod restarts and deployments no longer
+  reset them to the environment baseline.
+
 - Make destructive torrent actions explicit: **Cancel and delete files** now needs a confirmation
   checkbox (the server refuses without it) and **Remove (keep files)** is labelled as such.
   Removing a finished torrent warns that its files stay in the download folder until filed.

@@ -21,6 +21,7 @@ trap 'rm -rf "$SECRET_DIR"' EXIT
 "$PYTHON" -I "$HERE/make_pod_env.py" "$ENV_FILE" "$RPC_IP" "$SECRET_DIR/files"
 
 kubectl apply -f "$HERE/manifests/00-namespace.yaml"
+kubectl apply -f "$HERE/manifests/10-settings-storage.yaml"
 kubectl -n magneto create secret generic magneto-env --from-file="$SECRET_DIR/files" \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -f "$HERE/manifests/30-network-policy.yaml"
