@@ -19,6 +19,8 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: web
@@ -37,9 +39,8 @@ spec:
             # The restart button runs `sudo systemctl` on the host, which a pod can neither do nor be given.
             - {name: MAGNETO_RESTART_ENABLED, value: "0"}
             # The pod user has no home directory (HOME is /), so the default ~/.local/state is on the read-only
-            # root filesystem. Defaults saved from the page go to the writable /tmp volume instead; they last
-            # until the pod restarts, and MAGNETO_DEFAULT_* in the host settings remain the durable baseline.
-            - {name: MAGNETO_SETTINGS_FILE, value: "/tmp/magneto-settings.json"}
+            # root filesystem. Keep page-saved defaults on the settings PVC so pod restarts and rollouts retain them.
+            - {name: MAGNETO_SETTINGS_FILE, value: "/var/lib/magneto/settings.json"}
             - {name: XDG_STATE_HOME, value: "/tmp/state"}
           envFrom:
             - secretRef: {name: magneto-env}   # Transmission credentials, session key and origins, from the host
@@ -56,9 +57,12 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+            - {name: settings, mountPath: /var/lib/magneto}
       volumes:
         - name: tmp
           emptyDir: {sizeLimit: 16Mi}
+        - name: settings
+          persistentVolumeClaim: {claimName: magneto-settings}
 ---
 apiVersion: v1
 kind: Service

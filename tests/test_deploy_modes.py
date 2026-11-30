@@ -391,17 +391,29 @@ def test_the_pod_may_reach_only_the_hosts_transmission_port():
     assert "toFQDNs" not in text  # the RPC address is an IP; the pod needs no DNS at all
 
 
-def test_the_pod_disables_what_needs_the_host():
+def test_the_pod_disables_what_needs_the_host_and_persists_only_its_settings():
     text = (REPO / "deploy" / "k3s" / "manifests" / "20-deployment.yaml").read_text()
     for needle in (
         'MAGNETO_NOTIFY_ENABLED, value: "0"',
         'MAGNETO_RESTART_ENABLED, value: "0"',
         "readOnlyRootFilesystem: true",
+        'MAGNETO_SETTINGS_FILE, value: "/var/lib/magneto/settings.json"',
+        "persistentVolumeClaim: {claimName: magneto-settings}",
     ):
         assert needle in text, needle
-    assert (
-        "hostPath" not in text and "persistentVolumeClaim" not in text
-    )  # stateless: nothing of the host's is mounted
+    assert "hostPath" not in text  # no host filesystem is exposed to the pod
+
+    claim = (REPO / "deploy" / "k3s" / "manifests" / "10-settings-storage.yaml").read_text()
+    assert "kind: PersistentVolumeClaim" in claim
+    assert "name: magneto-settings" in claim
+    assert "ReadWriteOnce" in claim
+
+    apply = (REPO / "deploy" / "k3s" / "apply.sh").read_text()
+    assert apply.index("00-namespace.yaml") < apply.index("10-settings-storage.yaml")
+    assert apply.index("10-settings-storage.yaml") < apply.index("20-deployment.yaml")
+
+    verify = (REPO / "deploy" / "k3s" / "verify.sh").read_text()
+    assert "exec deploy/magneto-web -- sh -c 'test -w /var/lib/magneto'" in verify
 
 
 def test_the_secret_carries_only_what_the_page_needs(tmp_path):

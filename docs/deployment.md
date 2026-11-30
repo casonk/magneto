@@ -76,6 +76,9 @@ and the Snowbridge share.
 - **No restart button.** The button runs `sudo systemctl` on the host, which a pod can neither do nor be given.
   K3s mode sets `MAGNETO_RESTART_ENABLED=0`: the button is hidden and a request says to restart it on the host.
   Everything else (add magnets and files, pause, resume, remove, limits) works.
+- **Persistent defaults.** Defaults saved from the web page live in the `magneto-settings` persistent volume claim,
+  not the pod's temporary filesystem, so ordinary pod restarts and deployments retain them. The
+  `MAGNETO_DEFAULT_*` values in `config/magneto.env.local` remain the baseline when no saved settings exist.
 - **Address.** The pod is `10.43.0.62:5400`; the host forwarder keeps `127.0.0.1:5400`, so Caddy and its mTLS entry
   are unchanged.
 - **If K3s is reinstalled** the node may get another pod-network address: re-run `deploy/deploy.sh --mode k3s up`,
