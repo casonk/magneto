@@ -72,7 +72,8 @@ and the Snowbridge share.
   other ports, the internet, the Kubernetes API and other pods are denied, and `verify.sh` probes each.
 - **Credentials.** The Transmission username and password are resolved from your vault on the host (with magneto's
   own loader) when `apply.sh` runs, and reach the cluster only as the `magneto-env` Secret. The vault entry name,
-  notification targets and library settings are not copied.
+  notification targets and library settings are not copied. The pod only gets a
+  `MAGNETO_LIBRARY_FILING` flag, so that **Remove** can wait for the host timer to file a finished download.
 - **No restart button.** The button runs `sudo systemctl` on the host, which a pod can neither do nor be given.
   K3s mode sets `MAGNETO_RESTART_ENABLED=0`: the button is hidden and a request says to restart it on the host.
   Everything else (add magnets and files, pause, resume, remove, limits) works.

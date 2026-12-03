@@ -41,6 +41,7 @@ TORRENT_FIELDS = [
     "peersConnected",
     "peersSendingToUs",
     "trackerStats",
+    "labels",
 ]
 
 STATUS_LABELS = {
@@ -204,6 +205,9 @@ class TransmissionClient:
                 "seedRatioMode": 1 if enabled else 0,
             },
         )
+
+    def set_labels(self, torrent_id: int, labels: list[str]) -> None:
+        self.call("torrent-set", {"ids": [torrent_id], "labels": labels})
 
     def remove(self, torrent_id: int, *, delete_local_data: bool) -> None:
         self.call(

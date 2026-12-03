@@ -149,6 +149,9 @@ def _file_completed(app_config: AppConfig, library_dir: str, *, dry_run: bool) -
     if result.moved:
         verb = "would move" if dry_run else "moved"
         print(f"{verb} {len(result.moved)} to {library_dir}: {', '.join(result.moved)}")
+    if result.removed:
+        verb = "would remove" if dry_run else "removed"
+        print(f"{verb} {len(result.removed)} filed torrent(s): {', '.join(result.removed)}")
     if result.skipped:
         print(f"already in {library_dir}, left in place: {', '.join(result.skipped)}")
 
@@ -184,15 +187,18 @@ def main(argv: list[str] | None = None) -> int:
             )
         except (ConfigurationError, NotificationError) as exc:
             raise SystemExit(str(exc)) from exc
-        if result.disabled:
-            print("notifications disabled")
         else:
-            print(f"notifications sent={result.sent} skipped={result.skipped}")
-        # File after notifying so completion messages go out before the move.
-        if app_config.library_dir:
-            _file_completed(
-                app_config, app_config.library_dir, dry_run=getattr(args, "dry_run", False)
-            )
+            if result.disabled:
+                print("notifications disabled")
+            else:
+                print(f"notifications sent={result.sent} skipped={result.skipped}")
+        finally:
+            # File after notifying so completion messages go out before the move,
+            # and even when sending them failed.
+            if app_config.library_dir:
+                _file_completed(
+                    app_config, app_config.library_dir, dry_run=getattr(args, "dry_run", False)
+                )
         return 0
 
     parser.error(f"unknown command: {args.command}")

@@ -58,6 +58,8 @@ class AppConfig:
     recovery_state_file: str | None = None
     recovery_restart_cooldown_seconds: int = 900
     library_dir: str | None = None
+    # Set where another process files into the library and this one has no path (the K3s web pod).
+    library_filing: bool = False
     torrent_hosts: tuple[TorrentHost, ...] = ()
     # The restart button runs `sudo systemctl` on the host. A pod can neither do that nor should be given it, so the
     # K3s deployment turns the button off (MAGNETO_RESTART_ENABLED=0).
@@ -138,6 +140,7 @@ class AppConfig:
                 "MAGNETO_RECOVERY_RESTART_COOLDOWN_SECONDS", 900
             ),
             library_dir=os.environ.get("MAGNETO_LIBRARY_DIR") or None,
+            library_filing=_truthy(os.environ.get("MAGNETO_LIBRARY_FILING")),
             torrent_hosts=_torrent_hosts_from_env(),
         )
 

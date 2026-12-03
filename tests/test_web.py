@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import pytest
+
 from magneto.config import AppConfig, TorrentHost
+from magneto.library import REMOVE_AFTER_FILING
 from magneto.service import ServiceRestartError
 from magneto.transmission import TransmissionError
 from magneto.web import create_app
@@ -808,3 +811,38 @@ def test_restart_is_enabled_by_default_and_the_environment_can_turn_it_off(monke
     monkeypatch.setenv("MAGNETO_TRANSMISSION_URL", "http://example/rpc")
     monkeypatch.setenv("MAGNETO_RESTART_ENABLED", "0")
     assert AppConfig.from_env().restart_enabled is False
+
+
+@pytest.mark.parametrize("already_pending", [False, True])
+def test_remove_of_unfiled_download_waits_for_filing_once(tmp_path, already_pending):
+    fake_client = FakeClient()
+    torrent = {
+        "id": 3,
+        "name": "Movie",
+        "percentDone": 1.0,
+        "percentValue": 100.0,
+        "downloadDir": str(tmp_path / "downloads"),
+        "labels": [REMOVE_AFTER_FILING] if already_pending else [],
+    }
+    fake_client.list_torrents = lambda: [torrent]
+    fake_client.set_labels = lambda *args: fake_client.calls.append(("set_labels", *args))
+    app = create_app(
+        AppConfig(
+            transmission_url="http://example/rpc",
+            download_dir=str(tmp_path / "downloads"),
+            library_dir=str(tmp_path / "library"),
+            secret_key="test-secret",
+            settings_file=str(tmp_path / "settings.json"),
+        ),
+        client=fake_client,
+    )
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["csrf_token"] = "token"
+
+    client.post(
+        "/torrents/3/remove", data={"csrf_token": "token"}, headers={"Origin": "http://localhost"}
+    )
+
+    expected = ("remove", 3, False) if already_pending else ("set_labels", 3, [REMOVE_AFTER_FILING])
+    assert fake_client.calls == [expected]

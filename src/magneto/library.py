@@ -9,6 +9,12 @@ from typing import Any, Protocol
 
 # Transmission is verifying or about to verify local data; moving now would race it.
 CHECKING_STATUSES = {1, 2}
+# Transmission error codes 1 and 2 are tracker warnings and errors, which say nothing
+# about the downloaded data. Only a local error (3) makes the files unsafe to move.
+LOCAL_ERROR = 3
+# Torrent label set when the user removes a finished download that is not filed yet.
+# It lives in Transmission so the web UI (which may run in a pod) and the host job share it.
+REMOVE_AFTER_FILING = "magneto-remove-after-filing"
 
 
 class LibraryClient(Protocol):
@@ -16,26 +22,38 @@ class LibraryClient(Protocol):
 
     def set_location(self, torrent_id: int, location: str, *, move: bool) -> None: ...
 
+    def remove(self, torrent_id: int, *, delete_local_data: bool) -> None: ...
+
 
 @dataclass(frozen=True)
 class FilingResult:
     moved: tuple[str, ...] = ()
     skipped: tuple[str, ...] = ()
+    removed: tuple[str, ...] = ()
 
 
 def _same_dir(left: str, right: str) -> bool:
     return os.path.normpath(left) == os.path.normpath(right)
 
 
-def is_ready_to_file(torrent: dict[str, Any], download_dir: str) -> bool:
-    """A complete, error-free torrent still sitting in the download dir."""
+def awaits_filing(torrent: dict[str, Any], download_dir: str) -> bool:
+    """A complete download, free of local errors, still sitting in the download dir."""
     if not _same_dir(str(torrent.get("downloadDir") or ""), download_dir):
         return False
     if float(torrent.get("percentDone") or 0.0) < 1 or int(torrent.get("leftUntilDone") or 0):
         return False
-    if int(torrent.get("error") or 0):
+    return int(torrent.get("error") or 0) != LOCAL_ERROR
+
+
+def is_ready_to_file(torrent: dict[str, Any], download_dir: str) -> bool:
+    """A download awaiting filing that Transmission is not busy verifying."""
+    if not awaits_filing(torrent, download_dir):
         return False
     return int(torrent.get("status") or 0) not in CHECKING_STATUSES
+
+
+def removal_pending(torrent: dict[str, Any]) -> bool:
+    return REMOVE_AFTER_FILING in (torrent.get("labels") or [])
 
 
 def file_completed(
@@ -52,17 +70,31 @@ def file_completed(
     tracking the torrent at its new location, so seeding still works. A torrent
     whose name already exists in the library is left alone rather than merged
     into or over the existing entry.
+
+    A torrent the user already asked to remove is dropped from Transmission (files
+    kept) on the first run that finds it in the library.
     """
     moved: list[str] = []
     skipped: list[str] = []
+    removed: list[str] = []
     for torrent in client.list_torrents():
+        name = str(torrent.get("name") or "")
+        if (
+            removal_pending(torrent)
+            and _same_dir(str(torrent.get("downloadDir") or ""), library_dir)
+            and name
+            and exists(os.path.join(library_dir, name))
+        ):
+            if not dry_run:
+                client.remove(int(torrent["id"]), delete_local_data=False)
+            removed.append(name)
+            continue
         if not is_ready_to_file(torrent, download_dir):
             continue
-        name = str(torrent.get("name") or "")
         if not name or exists(os.path.join(library_dir, name)):
             skipped.append(name)
             continue
         if not dry_run:
             client.set_location(int(torrent["id"]), library_dir, move=True)
         moved.append(name)
-    return FilingResult(moved=tuple(moved), skipped=tuple(skipped))
+    return FilingResult(moved=tuple(moved), skipped=tuple(skipped), removed=tuple(removed))

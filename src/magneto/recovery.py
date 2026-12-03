@@ -16,6 +16,9 @@ DOWNLOADING = 4
 DEFAULT_MIN_BACKOFF_SECONDS = 300
 DEFAULT_RESTART_COOLDOWN_SECONDS = 900
 DEFAULT_RPC_WAIT_SECONDS = 20
+# How long a reannounce gets to work before the same stall is acted on again. Kept
+# separate from the scan interval, so scanning often does not mean restarting sooner.
+DEFAULT_REANNOUNCE_GRACE_SECONDS = 240
 
 
 class RecoveryClient(Protocol):
@@ -144,6 +147,7 @@ def reannounce_stalled(
     client_factory: Callable[[], RecoveryClient] | None = None,
     restart_cooldown: int = DEFAULT_RESTART_COOLDOWN_SECONDS,
     rpc_wait_seconds: int = DEFAULT_RPC_WAIT_SECONDS,
+    reannounce_grace: int = DEFAULT_REANNOUNCE_GRACE_SECONDS,
     monotonic: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
     interface_up: Callable[[str], bool] | None = None,
@@ -199,6 +203,12 @@ def reannounce_stalled(
         and previous.stalled_ids == stalled_ids
         and previous.reannounced_at is not None
     )
+    if (
+        prior_reannounce_failed
+        and not vpn_reconnected
+        and now - previous.reannounced_at < reannounce_grace
+    ):
+        return RecoveryResult(vpn_up=True)
     last_restart = previous.last_restart_at if previous else None
     cooldown_elapsed = last_restart is None or now - last_restart >= restart_cooldown
     should_restart = bool(

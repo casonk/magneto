@@ -233,3 +233,24 @@ def test_dry_run_reports_restart_without_mutating_state(tmp_path):
 
     assert result.would_restart
     assert state_file.read_text(encoding="utf-8") == original
+
+
+def test_frequent_scans_give_a_reannounce_time_before_escalating(tmp_path):
+    client = FakeClient([_torrent(1)])
+    restarts: list[bool] = []
+
+    def run(at):
+        return reannounce_stalled(
+            client,
+            vpn_interface="",
+            state_file=tmp_path / "recovery.json",
+            restart_service=lambda: restarts.append(True),
+            client_factory=lambda: client,
+            clock=lambda: at,
+            sleeper=lambda _seconds: None,
+        )
+
+    assert run(NOW).reannounced
+    assert run(NOW + 60).reannounced == ()
+    assert restarts == []
+    assert run(NOW + 300).restarted
