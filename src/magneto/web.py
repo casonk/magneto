@@ -140,26 +140,29 @@ def create_app(
 
     @app.get("/torrents/fragment")
     def torrent_list_fragment():
+        html, status = _torrent_list_html()
+        response = app.response_class(html, status=status, mimetype="text/html")
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _torrent_list_html() -> tuple[str, HTTPStatus]:
         token = _csrf_token()
         try:
-            response = app.response_class(
+            return (
                 render_template(
                     "_torrent_list.html",
                     torrents=_client().list_torrents(),
                     csrf_token=token,
                 ),
-                mimetype="text/html",
+                HTTPStatus.OK,
             )
         except TransmissionError as exc:
-            response = app.response_class(
+            return (
                 render_template(
                     "_torrent_list.html", torrents=[], status_error=str(exc), csrf_token=token
                 ),
-                status=HTTPStatus.BAD_GATEWAY,
-                mimetype="text/html",
+                HTTPStatus.BAD_GATEWAY,
             )
-        response.headers["Cache-Control"] = "no-store"
-        return response
 
     @app.get("/healthz")
     def healthz():
@@ -217,86 +220,106 @@ def create_app(
 
     @app.post("/torrents/<int:torrent_id>/<action>")
     def torrent_action(torrent_id: int, action: str):
+        message = ""
+        category = "success"
         try:
             if action == "pause":
                 _client().pause(torrent_id)
-                flash("Torrent paused.", "success")
+                message = "Torrent paused."
             elif action == "resume":
                 _client().resume(torrent_id)
-                flash("Torrent resumed.", "success")
+                message = "Torrent resumed."
             elif action == "reannounce":
                 _client().reannounce(torrent_id)
-                flash("Tracker reannounce requested.", "success")
+                message = "Tracker reannounce requested."
             elif action == "no-seed":
                 _client().set_seed_ratio(torrent_id, enabled=True, ratio=0.0)
                 _client().set_upload_limit(torrent_id, enabled=True, kbps=0)
-                flash("Seeding disabled for this torrent.", "success")
+                message = "Seeding disabled for this torrent."
             elif action == "allow-seed":
                 _client().set_seed_ratio(torrent_id, enabled=False)
                 _client().set_upload_limit(torrent_id, enabled=False, kbps=0)
-                flash("Seeding restored to the global Transmission defaults.", "success")
+                message = "Seeding restored to the global Transmission defaults."
             elif action == "seed-ratio":
                 ratio = _parse_seed_ratio(request.form.get("seed_ratio", ""))
                 if ratio is None:
                     _client().set_seed_ratio(torrent_id, enabled=False)
-                    flash("Seed ratio set to the global Transmission default.", "success")
+                    message = "Seed ratio set to the global Transmission default."
                 else:
                     _client().set_seed_ratio(torrent_id, enabled=True, ratio=ratio)
-                    flash(f"Seeding stops at ratio {ratio:g}.", "success")
+                    message = f"Seeding stops at ratio {ratio:g}."
             elif action == "throttle-upload":
                 kbps = _parse_upload_limit(request.form.get("upload_limit_kbps", ""))
                 _client().set_upload_limit(torrent_id, enabled=kbps > 0, kbps=kbps)
                 if kbps > 0:
-                    flash(f"Upload limited to {kbps} KB/s.", "success")
+                    message = f"Upload limited to {kbps} KB/s."
                 else:
-                    flash("Upload limit disabled.", "success")
+                    message = "Upload limit disabled."
             elif action == "throttle-download":
                 kbps = _parse_download_limit(request.form.get("download_limit_kbps", ""))
                 _client().set_download_limit(torrent_id, enabled=kbps > 0, kbps=kbps)
                 if kbps > 0:
-                    flash(f"Download limited to {kbps} KB/s.", "success")
+                    message = f"Download limited to {kbps} KB/s."
                 else:
-                    flash("Download limit disabled.", "success")
+                    message = "Download limit disabled."
             elif action == "restart":
                 _client().restart(torrent_id)
-                flash("Torrent restarted.", "success")
+                message = "Torrent restarted."
             elif action == "remove":
                 finished = _finished_torrent(torrent_id)
                 if finished and _defer_removal(finished):
                     _client().set_labels(
                         torrent_id, [*(finished.get("labels") or []), REMOVE_AFTER_FILING]
                     )
-                    flash(
+                    message = (
                         f"{finished['name']} will be moved into the library, then removed "
-                        "from Transmission. This usually takes a few minutes.",
-                        "success",
-                    )
-                    return redirect(url_for("index"))
-                _client().remove(torrent_id, delete_local_data=False)
-                if finished:
-                    flash(
-                        f"Removed {finished['name']} from Transmission. Its files were kept in "
-                        "the download folder; they reach the library only when the "
-                        "episode-filing job (or 'File completed episodes') links them.",
-                        "warning",
+                        "from Transmission. This usually takes a few minutes."
                     )
                 else:
-                    flash("Torrent removed from Transmission.", "success")
+                    _client().remove(torrent_id, delete_local_data=False)
+                if finished and not message:
+                    message = (
+                        f"Removed {finished['name']} from Transmission. Its files were kept in "
+                        "the download folder; they reach the library only when the "
+                        "episode-filing job (or 'File completed episodes') links them."
+                    )
+                    category = "warning"
+                elif not message:
+                    message = "Torrent removed from Transmission."
             elif action == "cancel":
                 if request.form.get("confirm") != "delete-data":
-                    flash(
+                    message = (
                         "Nothing was deleted. Cancel permanently deletes the downloaded "
                         "files; tick the confirmation box to proceed, or use Remove to "
-                        "keep the files.",
-                        "error",
+                        "keep the files."
                     )
-                    return redirect(url_for("index"))
-                _client().remove(torrent_id, delete_local_data=True)
-                flash("Torrent cancelled and local data deleted.", "success")
+                    category = "error"
+                else:
+                    _client().remove(torrent_id, delete_local_data=True)
+                    message = "Torrent cancelled and local data deleted."
             else:
                 abort(HTTPStatus.NOT_FOUND)
         except TransmissionError as exc:
-            flash(str(exc), "error")
+            message = str(exc)
+            category = "error"
+        if request.headers.get("X-Requested-With") == "fetch":
+            html, status = _torrent_list_html()
+            list_ok = status == HTTPStatus.OK
+            if category == "error" and status == HTTPStatus.OK:
+                status = HTTPStatus.BAD_REQUEST
+            return (
+                jsonify(
+                    {
+                        "ok": category != "error" and status == HTTPStatus.OK,
+                        "message": message,
+                        "category": category,
+                        "html": html,
+                        "list_ok": list_ok,
+                    }
+                ),
+                status,
+            )
+        flash(message, category)
         return redirect(url_for("index"))
 
     def _finished_torrent(torrent_id: int) -> dict | None:

@@ -17,8 +17,17 @@
   const refreshUrl = list.dataset.refreshUrl;
   const visibleInterval = Number(list.dataset.visibleInterval || 4000);
   const hiddenInterval = Number(list.dataset.hiddenInterval || 60000);
+  const messages = document.querySelector("[data-messages]");
   let timer = 0;
   let inFlight = false;
+
+  const showMessage = (message, category) => {
+    if (!messages || !message) return;
+    const item = document.createElement("div");
+    item.className = `message ${category || "success"}`;
+    item.textContent = message;
+    messages.replaceChildren(item);
+  };
 
   const schedule = () => {
     window.clearTimeout(timer);
@@ -84,6 +93,40 @@
       schedule();
     }
   };
+
+  list.addEventListener("submit", async (event) => {
+    const form = event.target.closest("form");
+    if (!form || form.method.toLowerCase() !== "post") return;
+    const action = new URL(form.action, window.location.href);
+    if (!/^\/torrents\/\d+\//.test(action.pathname)) return;
+    event.preventDefault();
+    if (inFlight) return;
+    window.clearTimeout(timer);
+    inFlight = true;
+    const submitter = event.submitter;
+    if (submitter) submitter.disabled = true;
+    list.setAttribute("aria-busy", "true");
+    try {
+      const response = await fetch(action, {
+        method: "POST",
+        body: new FormData(form),
+        credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch" },
+      });
+      const data = await response.json();
+      if (typeof data.html !== "string") throw new Error("missing canonical torrent list");
+      list.innerHTML = data.html;
+      list.classList.toggle("is-stale", !data.list_ok);
+      showMessage(data.message, data.category);
+    } catch (_error) {
+      list.classList.add("is-stale");
+      showMessage("Could not refresh the torrent state.", "error");
+    } finally {
+      list.removeAttribute("aria-busy");
+      inFlight = false;
+      schedule();
+    }
+  });
 
   document.addEventListener("visibilitychange", () => {
     window.clearTimeout(timer);

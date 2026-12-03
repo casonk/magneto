@@ -160,6 +160,46 @@ def test_torrent_fragment_renders_list_without_page_shell(tmp_path):
     assert "<main" not in text
 
 
+def test_fetch_torrent_action_returns_the_canonical_fragment_without_redirect(tmp_path):
+    fake_client = FakeClient()
+    app = _app(tmp_path, fake_client)
+    client = app.test_client()
+    token = _csrf(client)
+
+    response = client.post(
+        "/torrents/3/pause",
+        data={"csrf_token": token},
+        headers={"Origin": "http://localhost", "X-Requested-With": "fetch"},
+    )
+    data = response.get_json()
+
+    assert response.status_code == 200
+    assert data["ok"] and data["list_ok"] and data["message"] == "Torrent paused."
+    assert "ubuntu.iso" in data["html"] and "<main" not in data["html"]
+    assert fake_client.calls == [("pause", 3)]
+
+
+def test_fetch_torrent_action_returns_error_and_current_fragment(tmp_path):
+    class FailingClient(FakeClient):
+        def pause(self, torrent_id):
+            raise TransmissionError("RPC timed out")
+
+    app = _app(tmp_path, FailingClient())
+    client = app.test_client()
+    token = _csrf(client)
+    response = client.post(
+        "/torrents/3/pause",
+        data={"csrf_token": token},
+        headers={"Origin": "http://localhost", "X-Requested-With": "fetch"},
+    )
+    data = response.get_json()
+
+    assert response.status_code == 400
+    assert not data["ok"] and data["list_ok"]
+    assert data["category"] == "error" and data["message"] == "RPC timed out"
+    assert "ubuntu.iso" in data["html"]
+
+
 def test_failed_refresh_shows_restart_control(tmp_path):
     class UnavailableClient(FakeClient):
         def list_torrents(self):

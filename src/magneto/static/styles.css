@@ -101,6 +101,10 @@ button {
   margin-bottom: 14px;
 }
 
+.messages:empty {
+  display: none;
+}
+
 .message {
   border: 1px solid var(--line);
   border-radius: 8px;

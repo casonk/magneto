@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Torrent controls now submit in place and replace only the canonical torrent-list fragment returned by the mutation.
+  Pause, resume, rate, seed, restart, reannounce, remove, and cancel no longer redirect and reload the whole page when
+  JavaScript is available; ordinary form redirects remain as the no-JavaScript fallback.
 
 - Fix **Do not seed** being ignored for new downloads: it was sent with `torrent-add`, which takes no seeding
   options, and is now set on the torrent right after it is added. Torrents added earlier keep their old setting.

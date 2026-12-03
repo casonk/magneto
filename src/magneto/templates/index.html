@@ -20,15 +20,15 @@
         <a class="refresh" href="{{ url_for('index') }}">Refresh</a>
       </header>
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <section class="messages" aria-live="polite">
+      <section class="messages" aria-live="polite" data-messages>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
             {% for category, message in messages %}
               <div class="message {{ category }}">{{ message }}</div>
             {% endfor %}
-          </section>
-        {% endif %}
-      {% endwith %}
+          {% endif %}
+        {% endwith %}
+      </section>
 
       <section class="add-panel">
         {% if torrent_hosts %}
