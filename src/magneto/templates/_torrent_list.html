@@ -152,7 +152,8 @@
         </form>
         <form method="post" action="{{ url_for('torrent_action', torrent_id=torrent.id, action='remove') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" title="Stop tracking the torrent; the downloaded files stay on disk">Remove (keep files)</button>
+          <button type="submit" title="Stop tracking the torrent; the downloaded files stay on disk. A finished download is moved to the library first, when one is configured">Remove (keep files)</button>
+          {% if "magneto-remove-after-filing" in (torrent.labels or []) %}<small>Removal pending: waiting to be filed. Remove again to drop it now.</small>{% endif %}
         </form>
         <form method="post" action="{{ url_for('torrent_action', torrent_id=torrent.id, action='cancel') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

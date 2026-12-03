@@ -40,6 +40,9 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
 - Store web-editable settings on durable storage in K3s. A writable `emptyDir` fixes read-only filesystem errors but
   silently resets user choices on every pod replacement or deployment.
 
+- Anything driven by polling Transmission's torrent list loses a torrent once it is removed. A user action that
+  removes one must wait for the pending work (here, library filing) instead of racing the timer.
+
 ### 2026-11-15 — Running only the web UI in K3s while Transmission stays on the host
 
 - Transmission listens on loopback and accepts RPC only from loopback. The pod reaches it through a user socket on

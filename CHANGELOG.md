@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fix finished downloads never reaching the library when removed before the filing job's next run: **Remove** now
+  marks such a torrent, and the job moves it to the library before dropping it. Tracker errors no longer block
+  filing, and a failed notification no longer skips it. K3s deployments need a redeploy to pass the
+  `MAGNETO_LIBRARY_FILING` flag to the web pod.
+- Scan every minute instead of every five (Clockwork timer), so finished downloads are filed sooner. Stall
+  recovery waits four minutes after a reannounce before acting again, so it does not escalate any faster.
+
 - Persist defaults saved from the K3s web UI in a dedicated volume claim so pod restarts and deployments no longer
   reset them to the environment baseline.
 

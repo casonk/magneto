@@ -22,6 +22,7 @@ from flask import (
 
 from magneto import settings as defaults_store
 from magneto.config import AppConfig
+from magneto.library import REMOVE_AFTER_FILING, awaits_filing, removal_pending
 from magneto.service import ServiceRestartError, restart_transmission_service
 from magneto.transmission import TransmissionClient, TransmissionError
 
@@ -267,6 +268,16 @@ def create_app(
                 flash("Torrent restarted.", "success")
             elif action == "remove":
                 finished = _finished_torrent(torrent_id)
+                if finished and _defer_removal(finished):
+                    _client().set_labels(
+                        torrent_id, [*(finished.get("labels") or []), REMOVE_AFTER_FILING]
+                    )
+                    flash(
+                        f"{finished['name']} will be moved into the library, then removed "
+                        "from Transmission. This usually takes a few minutes.",
+                        "success",
+                    )
+                    return redirect(url_for("index"))
                 _client().remove(torrent_id, delete_local_data=False)
                 if finished:
                     flash(
@@ -306,6 +317,18 @@ def create_app(
         except Exception:  # advisory only; never block the removal
             return None
         return None
+
+    def _defer_removal(torrent: dict) -> bool:
+        """Whether removing now would strand a finished download outside the library.
+
+        Asking a second time removes it at once, so a torrent that cannot be filed
+        (say, its name is already in the library) is never stuck.
+        """
+        return bool(
+            (app_config.library_dir or app_config.library_filing)
+            and awaits_filing(torrent, app_config.download_dir)
+            and not removal_pending(torrent)
+        )
 
     def _client() -> TransmissionClient:
         return app.config["MAGNETO_CLIENT"]

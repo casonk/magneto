@@ -55,6 +55,9 @@ def build(
         env["MAGNETO_TRANSMISSION_USERNAME"] = username
     if password is not None:
         env["MAGNETO_TRANSMISSION_PASSWORD"] = password
+    if settings.get("MAGNETO_LIBRARY_DIR"):
+        # A flag, not the path: Remove must wait for the host job to file a finished download.
+        env["MAGNETO_LIBRARY_FILING"] = "1"
     return env
 
 

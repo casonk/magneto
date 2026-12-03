@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from magneto.library import file_completed, is_ready_to_file
+from magneto.library import REMOVE_AFTER_FILING, file_completed, is_ready_to_file
 
 DOWNLOADS = "/srv/snowbridge/share/torrents"
 LIBRARY = "/srv/media/library"
@@ -29,6 +29,11 @@ class FakeClient:
 
     def list_torrents(self):
         return self.torrents
+
+    removals: list[tuple[int, bool]] = field(default_factory=list)
+
+    def remove(self, torrent_id, *, delete_local_data):
+        self.removals.append((torrent_id, delete_local_data))
 
     def set_location(self, torrent_id, location, *, move):
         self.moves.append((torrent_id, location, move))
@@ -85,3 +90,25 @@ def test_file_completed_dry_run_reports_without_moving():
 
     assert client.moves == []
     assert result.moved == ("torrent-1",)
+
+
+def test_tracker_errors_do_not_block_filing():
+    assert is_ready_to_file(_torrent(error=2), DOWNLOADS)
+
+
+def test_pending_removal_happens_only_once_the_torrent_is_in_the_library():
+    labels = [REMOVE_AFTER_FILING]
+    client = FakeClient(
+        [_torrent(1, labels=labels), _torrent(2, labels=labels, downloadDir=LIBRARY)]
+    )
+
+    result = file_completed(
+        client,
+        download_dir=DOWNLOADS,
+        library_dir=LIBRARY,
+        exists=lambda path: path == f"{LIBRARY}/torrent-2",
+    )
+
+    assert client.moves == [(1, LIBRARY, True)]
+    assert client.removals == [(2, False)]
+    assert result.removed == ("torrent-2",)

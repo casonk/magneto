@@ -147,7 +147,8 @@ permission. Without that rule, the web button reports an error. A restart can
 restore a stuck RPC daemon, but it does not repair underlying storage errors.
 
 The Clockwork manifest in `../clockwork/examples/magneto/web-service.local.toml`
-includes a `magneto-notify.timer` that runs the poller every five minutes.
+includes a `magneto-notify.timer` that runs the poller every minute. A stalled torrent still gets four minutes after a
+reannounce before recovery acts on it again.
 
 ## User Service
 
@@ -263,7 +264,9 @@ Set `MAGNETO_LIBRARY_DIR` (for example `/srv/media/library`) and each
 every complete torrent still in `MAGNETO_DOWNLOAD_DIR` into that directory
 (`torrent-set-location` with `move`). Transmission moves the data itself, so
 the move works across filesystems and the torrent can keep seeding from its
-new location. A torrent whose name already exists in the library is left in
+new location. **Remove (keep files)** on a finished download that has not been
+filed yet waits for that move and then drops the torrent; pressing it again drops
+it immediately, leaving the files in the download directory. A torrent whose name already exists in the library is left in
 place and reported. Leave the variable blank to disable this.
 
 The Transmission daemon user must be able to write the library directory. If

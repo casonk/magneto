@@ -447,7 +447,8 @@ def test_the_secret_carries_only_what_the_page_needs(tmp_path):
     leaked = [
         k for k in env if "KEEPASS" in k or "NOTIFY" in k or "LIBRARY" in k or "SHOCK_RELAY" in k
     ]
-    assert leaked == []
+    assert leaked == ["MAGNETO_LIBRARY_FILING"]  # a flag only, never the path
+    assert env["MAGNETO_LIBRARY_FILING"] == "1"
 
 
 def test_the_rpc_socket_listens_only_on_the_pod_network_address():
