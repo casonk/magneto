@@ -56,12 +56,26 @@ def removal_pending(torrent: dict[str, Any]) -> bool:
     return REMOVE_AFTER_FILING in (torrent.get("labels") or [])
 
 
+def is_done_seeding(torrent: dict[str, Any]) -> bool:
+    """Stopped, complete, and with no seeding left to do.
+
+    A torrent paused by hand that is still allowed to seed does not count.
+    """
+    if int(torrent.get("status") or 0) != 0 or float(torrent.get("percentDone") or 0.0) < 1:
+        return False
+    if int(torrent.get("leftUntilDone") or 0) or int(torrent.get("error") or 0) == LOCAL_ERROR:
+        return False
+    no_seed = int(torrent.get("seedRatioMode") or 0) == 1 and not torrent.get("seedRatioLimit")
+    return bool(torrent.get("isFinished")) or no_seed
+
+
 def file_completed(
     client: LibraryClient,
     *,
     download_dir: str,
     library_dir: str,
     dry_run: bool = False,
+    drop_finished: bool = False,
     exists: Callable[[str], bool] = os.path.lexists,
 ) -> FilingResult:
     """Ask Transmission to move finished torrents into the library dir.
@@ -71,8 +85,9 @@ def file_completed(
     whose name already exists in the library is left alone rather than merged
     into or over the existing entry.
 
-    A torrent the user already asked to remove is dropped from Transmission (files
-    kept) on the first run that finds it in the library.
+    On the first run that finds it in the library, a torrent is dropped from
+    Transmission (files kept) if the user already asked to remove it or, with
+    ``drop_finished``, if it is done seeding.
     """
     moved: list[str] = []
     skipped: list[str] = []
@@ -80,7 +95,7 @@ def file_completed(
     for torrent in client.list_torrents():
         name = str(torrent.get("name") or "")
         if (
-            removal_pending(torrent)
+            (removal_pending(torrent) or (drop_finished and is_done_seeding(torrent)))
             and _same_dir(str(torrent.get("downloadDir") or ""), library_dir)
             and name
             and exists(os.path.join(library_dir, name))

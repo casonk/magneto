@@ -107,7 +107,7 @@ def test_notify_cli_reports_recovery_skip_when_vpn_down(dyno_cli, monkeypatch):
 def test_notify_cli_files_completed_downloads_after_notifying(dyno_cli, monkeypatch):
     calls = []
 
-    def fake_file_completed(client, *, download_dir, library_dir, dry_run):
+    def fake_file_completed(client, *, download_dir, library_dir, dry_run, drop_finished):
         calls.append((download_dir, library_dir, dry_run))
         return FilingResult(moved=("Napoleon Dynamite (2004) [1080p]",), skipped=("Old",))
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import pytest
+
 from magneto.library import REMOVE_AFTER_FILING, file_completed, is_ready_to_file
 
 DOWNLOADS = "/srv/snowbridge/share/torrents"
@@ -112,3 +114,28 @@ def test_pending_removal_happens_only_once_the_torrent_is_in_the_library():
     assert client.moves == [(1, LIBRARY, True)]
     assert client.removals == [(2, False)]
     assert result.removed == ("torrent-2",)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "dropped"),
+    [
+        ({"isFinished": True}, True),
+        ({"seedRatioMode": 1, "seedRatioLimit": 0.0}, True),
+        ({}, False),  # paused by hand, still allowed to seed
+        ({"isFinished": True, "status": 6}, False),
+        ({"isFinished": True, "error": 3}, False),
+        ({"isFinished": True, "downloadDir": DOWNLOADS}, False),  # filed first
+    ],
+)
+def test_drop_finished_removes_only_filed_torrents_done_seeding(overrides, dropped):
+    client = FakeClient([_torrent(1, **{"downloadDir": LIBRARY, **overrides})])
+
+    file_completed(
+        client,
+        download_dir=DOWNLOADS,
+        library_dir=LIBRARY,
+        drop_finished=True,
+        exists=lambda path: overrides.get("downloadDir") != DOWNLOADS,
+    )
+
+    assert client.removals == ([(1, False)] if dropped else [])
