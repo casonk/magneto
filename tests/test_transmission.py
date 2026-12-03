@@ -138,6 +138,19 @@ def test_set_seed_ratio_updates_per_torrent_seed_policy():
     }
 
 
+def test_add_sends_no_seeding_options_which_torrent_add_would_ignore():
+    transport = FakeTransport([FakeResponse(), FakeResponse()])
+    client = TransmissionClient("http://example/rpc", transport=transport)
+
+    client.add_magnet("magnet:?xt=urn:btih:abc", "/downloads")
+    client.add_torrent_file(b"data", "/downloads")
+
+    assert [sorted(call["json"]["arguments"]) for call in transport.calls] == [
+        ["download-dir", "filename"],
+        ["download-dir", "metainfo"],
+    ]
+
+
 def test_rpc_error_raises_transmission_error():
     transport = FakeTransport([FakeResponse(payload={"result": "duplicate torrent"})])
     client = TransmissionClient("http://example/rpc", transport=transport)

@@ -50,10 +50,10 @@ class FakeClient:
         self.calls.append(("call", method))
         return {}
 
-    def add_magnet(self, magnet, download_dir, *, no_seed=False):
+    def add_magnet(self, magnet, download_dir):
         self.calls.append(("add_magnet", magnet, download_dir))
 
-    def add_torrent_file(self, content, download_dir, *, no_seed=False):
+    def add_torrent_file(self, content, download_dir):
         self.calls.append(("add_torrent_file", content, download_dir))
 
     def pause(self, torrent_id):
@@ -524,7 +524,7 @@ class AddingClient(FakeClient):
         self.result = result
         self.fail_on = fail_on
 
-    def add_magnet(self, magnet, download_dir, *, no_seed=False):
+    def add_magnet(self, magnet, download_dir):
         self.calls.append(("add_magnet", magnet))
         return self.result
 
@@ -583,7 +583,11 @@ def test_no_seed_by_default_wins_over_the_upload_and_ratio_defaults(tmp_path):
     fake = AddingClient({"torrent-added": {"id": 9}})
     _add(_defaults_app(tmp_path, fake, no_seed_by_default=True))
 
-    assert fake.calls == [("add_magnet", MAGNET), ("set_download_limit", 9, True, 512)]
+    assert fake.calls == [
+        ("add_magnet", MAGNET),
+        ("set_seed_ratio", 9, True, 0.0),
+        ("set_download_limit", 9, True, 512),
+    ]
 
 
 def test_a_failed_default_does_not_fail_the_add(tmp_path):
