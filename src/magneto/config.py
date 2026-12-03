@@ -60,6 +60,8 @@ class AppConfig:
     library_dir: str | None = None
     # Set where another process files into the library and this one has no path (the K3s web pod).
     library_filing: bool = False
+    # Drop filed torrents that are done seeding, so the library organizer can catalog them.
+    library_drop_finished: bool = True
     torrent_hosts: tuple[TorrentHost, ...] = ()
     # The restart button runs `sudo systemctl` on the host. A pod can neither do that nor should be given it, so the
     # K3s deployment turns the button off (MAGNETO_RESTART_ENABLED=0).
@@ -141,6 +143,7 @@ class AppConfig:
             ),
             library_dir=os.environ.get("MAGNETO_LIBRARY_DIR") or None,
             library_filing=_truthy(os.environ.get("MAGNETO_LIBRARY_FILING")),
+            library_drop_finished=_truthy(os.environ.get("MAGNETO_LIBRARY_DROP_FINISHED", "1")),
             torrent_hosts=_torrent_hosts_from_env(),
         )
 

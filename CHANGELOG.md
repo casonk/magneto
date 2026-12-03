@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Drop filed torrents that are done seeding from Transmission (files kept), so they get cataloged without a manual
+  **Remove**. Set `MAGNETO_LIBRARY_DROP_FINISHED=0` to keep them listed.
+
 - Fix finished downloads never reaching the library when removed before the filing job's next run: **Remove** now
   marks such a torrent, and the job moves it to the library before dropping it. Tracker errors no longer block
   filing, and a failed notification no longer skips it. K3s deployments need a redeploy to pass the

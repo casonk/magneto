@@ -269,6 +269,12 @@ filed yet waits for that move and then drops the torrent; pressing it again drop
 it immediately, leaving the files in the download directory. A torrent whose name already exists in the library is left in
 place and reported. Leave the variable blank to disable this.
 
+A filed torrent that is done seeding (stopped with its seed ratio reached, or with
+seeding disabled) is then dropped from Transmission on a later run, keeping the
+files, so a library organizer that skips listed torrents can catalog it. A torrent
+paused by hand while still allowed to seed stays. Set
+`MAGNETO_LIBRARY_DROP_FINISHED=0` to keep finished torrents listed.
+
 The Transmission daemon user must be able to write the library directory. If
 the library is owned by another account, grant it with an ACL, including a
 default entry so the owner can still manage what Transmission creates:

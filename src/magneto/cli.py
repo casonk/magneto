@@ -134,7 +134,9 @@ def _recover_stalled(app_config: AppConfig, *, dry_run: bool) -> None:
         print(f"{verb} {len(result.reannounced)} stalled: {', '.join(result.reannounced)}")
 
 
-def _file_completed(app_config: AppConfig, library_dir: str, *, dry_run: bool) -> None:
+def _file_completed(
+    app_config: AppConfig, library_dir: str, *, dry_run: bool, drop_finished: bool
+) -> None:
     """Move finished downloads into the library; never fail the notify run."""
     try:
         result = file_completed(
@@ -142,6 +144,7 @@ def _file_completed(app_config: AppConfig, library_dir: str, *, dry_run: bool) -
             download_dir=app_config.download_dir,
             library_dir=library_dir,
             dry_run=dry_run,
+            drop_finished=drop_finished,
         )
     except TransmissionError as exc:
         print(f"library filing failed: {exc}", file=sys.stderr)
@@ -180,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit(str(exc)) from exc
         if app_config.reannounce_stalled:
             _recover_stalled(app_config, dry_run=getattr(args, "dry_run", False))
+        notified = False
         try:
             result = build_monitor(app_config).run_once(
                 dry_run=getattr(args, "dry_run", False),
@@ -188,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         except (ConfigurationError, NotificationError) as exc:
             raise SystemExit(str(exc)) from exc
         else:
+            notified = True
             if result.disabled:
                 print("notifications disabled")
             else:
@@ -197,7 +202,11 @@ def main(argv: list[str] | None = None) -> int:
             # and even when sending them failed.
             if app_config.library_dir:
                 _file_completed(
-                    app_config, app_config.library_dir, dry_run=getattr(args, "dry_run", False)
+                    app_config,
+                    app_config.library_dir,
+                    dry_run=getattr(args, "dry_run", False),
+                    # Keep finished torrents listed until their messages have gone out.
+                    drop_finished=notified and app_config.library_drop_finished,
                 )
         return 0
 
