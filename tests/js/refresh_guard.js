@@ -27,6 +27,7 @@ const list = {
   },
   contains: (el) => el === focus.current,
   querySelectorAll: () => controls,
+  addEventListener: () => {},
 };
 
 if (scenario === "typed") controls.push(control({ value: "7", defaultValue: "" }));
