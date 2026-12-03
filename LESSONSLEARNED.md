@@ -43,6 +43,9 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
 - Anything driven by polling Transmission's torrent list loses a torrent once it is removed. A user action that
   removes one must wait for the pending work (here, library filing) instead of racing the timer.
 
+- Transmission silently ignores `torrent-add` arguments it does not take, seeding options among them. Set them with
+  `torrent-set` after adding, and check a live torrent's fields rather than trusting a fake that accepts anything.
+
 ### 2026-11-15 — Running only the web UI in K3s while Transmission stays on the host
 
 - Transmission listens on loopback and accepts RPC only from loopback. The pod reaches it through a user socket on

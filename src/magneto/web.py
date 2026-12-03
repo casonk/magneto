@@ -197,9 +197,7 @@ def create_app(
         try:
             if magnet:
                 _validate_magnet(magnet)
-                result = _client().add_magnet(
-                    magnet, app_config.download_dir, no_seed=defaults_store.load(app_config).no_seed
-                )
+                result = _client().add_magnet(magnet, app_config.download_dir)
                 flash("Torrent added.", "success")
                 _apply_defaults(result)
             elif upload and upload.filename:
@@ -208,11 +206,7 @@ def create_app(
                 content = upload.read()
                 if not content:
                     raise ValueError("Uploaded torrent file was empty.")
-                result = _client().add_torrent_file(
-                    content,
-                    app_config.download_dir,
-                    no_seed=defaults_store.load(app_config).no_seed,
-                )
+                result = _client().add_torrent_file(content, app_config.download_dir)
                 flash("Torrent file added.", "success")
                 _apply_defaults(result)
             else:
@@ -334,7 +328,7 @@ def create_app(
         return app.config["MAGNETO_CLIENT"]
 
     def _apply_defaults(result: object) -> None:
-        """Give a newly added torrent the configured default rates and seed ratio.
+        """Give a newly added torrent the configured default rates and seed policy.
 
         A failure here never fails the add: the torrent is already in Transmission.
         """
@@ -344,6 +338,8 @@ def create_app(
             return
         chosen = defaults_store.load(app_config)
         try:
+            if chosen.no_seed:
+                _client().set_seed_ratio(torrent_id, enabled=True, ratio=0.0)
             if chosen.download_kbps:
                 _client().set_download_limit(torrent_id, enabled=True, kbps=chosen.download_kbps)
             if chosen.upload_kbps and not chosen.no_seed:

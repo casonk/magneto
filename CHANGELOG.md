@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix **Do not seed** being ignored for new downloads: it was sent with `torrent-add`, which takes no seeding
+  options, and is now set on the torrent right after it is added. Torrents added earlier keep their old setting.
+
 - Drop filed torrents that are done seeding from Transmission (files kept), so they get cataloged without a manual
   **Remove**. Set `MAGNETO_LIBRARY_DROP_FINISHED=0` to keep them listed.
 
