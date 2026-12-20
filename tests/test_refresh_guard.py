@@ -35,7 +35,7 @@ def test_refresh_is_held_while_a_control_is_being_edited(scenario):
     assert result["html"] == ""
 
 
-@pytest.mark.parametrize("scenario", ["untouched", "idle"])
+@pytest.mark.parametrize("scenario", ["untouched", "idle", "implicit"])
 def test_refresh_runs_when_nothing_is_being_edited(scenario):
     result = run(scenario)
     assert result["fetches"] == 1

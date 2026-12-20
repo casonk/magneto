@@ -35,9 +35,23 @@ if (scenario === "select") {
   controls.push(
     control({
       tagName: "SELECT",
+      selectedIndex: 1,
       options: [
         { selected: false, defaultSelected: true },
         { selected: true, defaultSelected: false },
+      ],
+    }),
+  );
+}
+// No option carries `selected`, so the browser shows the first one by itself.
+if (scenario === "implicit") {
+  controls.push(
+    control({
+      tagName: "SELECT",
+      selectedIndex: 0,
+      options: [
+        { selected: true, defaultSelected: false },
+        { selected: false, defaultSelected: false },
       ],
     }),
   );

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix the torrent list no longer auto-refreshing while any torrent had seeding disabled: its seed-ratio dropdown was mistaken for a half-made edit. It now reads “Not seeding”.
 - Torrent controls now submit in place and replace only the canonical torrent-list fragment returned by the mutation.
   Pause, resume, rate, seed, restart, reannounce, remove, and cancel no longer redirect and reload the whole page when
   JavaScript is available; ordinary form redirects remain as the no-JavaScript fallback.
