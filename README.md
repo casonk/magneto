@@ -20,6 +20,16 @@ One command, one setting: `deploy/deploy.sh up`. The mode is `dev` (the default,
 `config/deploy.example.env` copied to `config/deploy.local.env`, or the environment. Full guide:
 [`docs/deployment.md`](docs/deployment.md).
 
+## Cleaning up tracker files
+
+```bash
+magneto clean          # list only
+magneto clean --apply  # delete what was listed
+```
+
+Searches the library's `.release/` folders and video downloads Transmission no longer lists.
+Subtitles, videos and anything outside those places are left alone. Deletion is permanent.
+
 ## Install
 
 ```bash

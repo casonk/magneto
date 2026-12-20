@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add `magneto clean`, which lists tracker files left in the library's `.release/` folders and in unlisted video downloads; `--apply` deletes them.
 - Add a **Files to download** choice for video torrents: everything, skip tracker files (keeping extras), or skip tracker files and extras (the default). Filtered torrents list what was skipped and offer **Download all files**.
 - Fix the torrent list no longer auto-refreshing while any torrent had seeding disabled: its seed-ratio dropdown was mistaken for a half-made edit. It now reads “Not seeding”.
 - Torrent controls now submit in place and replace only the canonical torrent-list fragment returned by the mutation.

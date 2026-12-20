@@ -8,6 +8,7 @@ import os
 import sys
 from pathlib import Path
 
+from magneto.cleanup import download_tracker_files, library_tracker_files
 from magneto.config import AppConfig, ConfigurationError
 from magneto.filters import apply_pending
 from magneto.library import file_completed
@@ -91,6 +92,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="mark current torrent states without sending notifications",
     )
 
+    clean = subparsers.add_parser("clean", help="list, or delete, tracker files already on disk")
+    clean.add_argument("--apply", action="store_true", help="delete the files (default: list them)")
+
     return parser
 
 
@@ -145,6 +149,36 @@ def _apply_file_filters(app_config: AppConfig) -> None:
         return
     if applied:
         print(f"checked {len(applied)} for files to skip: {', '.join(applied)}")
+
+
+def _clean(app_config: AppConfig, *, apply: bool) -> int:
+    try:
+        listed = {
+            str(torrent.get("name") or "")
+            for torrent in _transmission_client(app_config).list_torrents()
+        }
+    except TransmissionError as exc:
+        # Without the list a download still in progress cannot be told apart.
+        print(f"nothing cleaned: {exc}", file=sys.stderr)
+        return 1
+    found = download_tracker_files(Path(app_config.download_dir), listed)
+    if app_config.library_dir:
+        found += library_tracker_files(Path(app_config.library_dir))
+    failed = 0
+    for path in found:
+        if apply:
+            try:
+                path.unlink()
+            except OSError as exc:
+                failed += 1
+                print(f"could not delete {path}: {exc}", file=sys.stderr)
+                continue
+        print(path)
+    if apply:
+        print(f"deleted {len(found) - failed} tracker file(s)")
+    else:
+        print(f"{len(found)} tracker file(s) found; run with --apply to delete them")
+    return 1 if failed else 0
 
 
 def _file_completed(
@@ -224,6 +258,13 @@ def main(argv: list[str] | None = None) -> int:
                     drop_finished=notified and app_config.library_drop_finished,
                 )
         return 0
+
+    if args.command == "clean":
+        try:
+            app_config = AppConfig.from_env()
+        except ConfigurationError as exc:
+            raise SystemExit(str(exc)) from exc
+        return _clean(app_config, apply=args.apply)
 
     parser.error(f"unknown command: {args.command}")
     return 2
