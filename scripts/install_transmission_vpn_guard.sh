@@ -17,6 +17,8 @@ Options:
   --no-vpn-transport            Block marked WireGuard/NordLynx transport packets too
   --vpn-transport-fwmark MARK   Firewall mark for VPN transport packets. Default: 0xe1f1
   --vpn-transport-port PORT     UDP port for VPN transport packets. Default: 51820
+  --vpn-ready-service UNIT      VPN connection systemd unit to wait for at boot
+  --no-vpn-ready-service        Do not wait for a separate VPN connection unit
   --transmission-service UNIT   Transmission systemd unit for dependency drop-in.
                                 Default: auto-detect transmission-daemon.service or transmission.service
   --no-drop-in                  Do not create a Transmission service dependency drop-in
@@ -47,6 +49,8 @@ allow_vpn_transport=1
 vpn_transport_fwmark="0xe1f1"
 vpn_transport_port="51820"
 transmission_service="auto"
+vpn_ready_service=""
+vpn_ready_service_set=0
 write_drop_in=1
 allow_local_dns=0
 allow_loopback_dns=1
@@ -95,6 +99,16 @@ while [[ $# -gt 0 ]]; do
     --transmission-service)
       transmission_service="${2:?--transmission-service requires a value}"
       shift 2
+      ;;
+    --vpn-ready-service)
+      vpn_ready_service="${2:?--vpn-ready-service requires a value}"
+      vpn_ready_service_set=1
+      shift 2
+      ;;
+    --no-vpn-ready-service)
+      vpn_ready_service=""
+      vpn_ready_service_set=1
+      shift
       ;;
     --no-drop-in)
       write_drop_in=0
@@ -177,6 +191,32 @@ unit_exists() {
   systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q "$unit"
 }
 
+if [[ "$vpn_ready_service_set" -eq 0 && -r /etc/magneto/transmission-vpn-guard.env ]]; then
+  vpn_ready_service="$(
+    sed -n 's/^VPN_READY_SERVICE=//p' /etc/magneto/transmission-vpn-guard.env | tail -n 1
+  )"
+fi
+
+if [[ -n "$vpn_ready_service" ]]; then
+  if [[ ! "$vpn_ready_service" =~ ^[A-Za-z0-9_.@:-]+\.service$ ]]; then
+    echo "error: invalid VPN readiness service unit: $vpn_ready_service" >&2
+    exit 2
+  fi
+  if [[ "$vpn_ready_service" == "magneto-transmission-vpn-guard.service" ||
+        "$vpn_ready_service" == "$service_unit" ]]; then
+    echo "error: VPN readiness service must differ from the guard and Transmission units." >&2
+    exit 2
+  fi
+  if [[ "$write_drop_in" -ne 1 || -z "$service_unit" ]]; then
+    echo "error: --vpn-ready-service requires the Transmission dependency drop-in." >&2
+    exit 2
+  fi
+  if ! unit_exists "$vpn_ready_service"; then
+    echo "error: requested VPN readiness unit does not exist: $vpn_ready_service" >&2
+    exit 1
+  fi
+fi
+
 resolve_guard_uid() {
   if [[ -n "$uid_override" ]]; then
     if [[ ! "$uid_override" =~ ^[0-9]+$ ]]; then
@@ -229,18 +269,26 @@ VPN_TRANSPORT_PORT=${vpn_transport_port}
 ALLOW_LOCAL_DNS=${allow_local_dns}
 ALLOW_LOOPBACK_DNS=${allow_loopback_dns}
 LOG_REJECTS=${log_rejects}
+VPN_READY_SERVICE=${vpn_ready_service}
 ENV
 as_root install -D -m 0644 "$tmp_env" /etc/magneto/transmission-vpn-guard.env
 rm -f "$tmp_env"
 
 echo "==> Writing magneto-transmission-vpn-guard.service"
 tmp_unit="$(mktemp)"
+vpn_ready_requires=""
+vpn_ready_after=""
+if [[ -n "$vpn_ready_service" ]]; then
+  vpn_ready_requires="Requires=${vpn_ready_service}"
+  vpn_ready_after=" ${vpn_ready_service}"
+fi
 cat > "$tmp_unit" <<UNIT
 [Unit]
 Description=Magneto Transmission VPN egress guard
 Documentation=file:${repo_dir}/README.md
-After=network-online.target
+After=network-online.target${vpn_ready_after}
 Wants=network-online.target
+${vpn_ready_requires}
 
 [Service]
 Type=oneshot

@@ -219,6 +219,12 @@ active nftables table:
   --rpc-port 9091
 ```
 
+If a separate systemd unit establishes the VPN at boot, pass it with
+`--vpn-ready-service UNIT`. The guard will require that unit to complete before
+applying its rules; Transmission already waits for the guard. The selected unit
+is saved in `/etc/magneto/transmission-vpn-guard.env` and reused by later guard
+installs. Use `--no-vpn-ready-service` to remove that dependency.
+
 If your Transmission systemd unit is not auto-detected, pass it explicitly:
 
 ```bash
