@@ -42,6 +42,8 @@ TORRENT_FIELDS = [
     "peersSendingToUs",
     "trackerStats",
     "labels",
+    "files",
+    "wanted",
 ]
 
 STATUS_LABELS = {
@@ -197,6 +199,13 @@ class TransmissionClient:
             },
         )
 
+    def set_files_wanted(self, torrent_id: int, indices: list[int], *, wanted: bool) -> None:
+        # Transmission reads an empty list as "every file", so never send one.
+        if not indices:
+            return
+        key = "files-wanted" if wanted else "files-unwanted"
+        self.call("torrent-set", {"ids": [torrent_id], key: indices})
+
     def set_labels(self, torrent_id: int, labels: list[str]) -> None:
         self.call("torrent-set", {"ids": [torrent_id], "labels": labels})
 
@@ -256,6 +265,13 @@ def normalize_torrent(torrent: dict[str, Any]) -> dict[str, Any]:
         "addedText": format_timestamp(int(torrent.get("addedDate") or 0)),
         "doneText": format_timestamp(int(torrent.get("doneDate") or 0)),
         "trackerStatus": tracker_status(torrent.get("trackerStats") or []),
+        "skippedFiles": [
+            str(entry.get("name") or "")
+            for entry, wanted in zip(
+                torrent.get("files") or [], torrent.get("wanted") or [], strict=False
+            )
+            if not wanted
+        ],
     }
 
 

@@ -94,7 +94,13 @@
         credentials: "same-origin",
         headers: { "X-Requested-With": "fetch" },
       });
-      list.innerHTML = await response.text();
+      const html = await response.text();
+      const open = Array.from(list.querySelectorAll("details[open]"), (d) => d.closest("article").id);
+      list.innerHTML = html;
+      for (const id of open) {
+        const details = list.querySelector(`#${id} details`);
+        if (details) details.open = true;
+      }
       list.classList.toggle("is-stale", !response.ok);
     } catch (_error) {
       list.classList.add("is-stale");

@@ -22,6 +22,7 @@ from flask import (
 
 from magneto import settings as defaults_store
 from magneto.config import AppConfig
+from magneto.filters import EXTRAS_SKIPPED, SKIP_EXTRAS_PENDING, apply_pending
 from magneto.library import REMOVE_AFTER_FILING, awaits_filing, removal_pending
 from magneto.service import ServiceRestartError, restart_transmission_service
 from magneto.transmission import TransmissionClient, TransmissionError
@@ -100,7 +101,7 @@ def create_app(
         torrents: list[dict] = []
         status_error = ""
         try:
-            torrents = _client().list_torrents()
+            torrents = _list_torrents()
         except TransmissionError as exc:
             status_error = str(exc)
         return render_template(
@@ -124,6 +125,7 @@ def create_app(
                 upload_kbps=_parse_upload_limit(request.form.get("upload_kbps", "")),
                 seed_ratio=_parse_seed_ratio(request.form.get("seed_ratio", "")),
                 no_seed=request.form.get("no_seed") == "on",
+                skip_extras=request.form.get("skip_extras") == "on",
             )
             defaults_store.save(app_config, chosen)
             flash("Defaults for new torrents saved.", "success")
@@ -151,7 +153,7 @@ def create_app(
             return (
                 render_template(
                     "_torrent_list.html",
-                    torrents=_client().list_torrents(),
+                    torrents=_list_torrents(),
                     csrf_token=token,
                 ),
                 HTTPStatus.OK,
@@ -203,6 +205,7 @@ def create_app(
                 result = _client().add_magnet(magnet, app_config.download_dir)
                 flash("Torrent added.", "success")
                 _apply_defaults(result)
+                _request_skip_extras(result)
             elif upload and upload.filename:
                 if not upload.filename.lower().endswith(".torrent"):
                     raise ValueError("Uploaded file must use a .torrent extension.")
@@ -212,6 +215,7 @@ def create_app(
                 result = _client().add_torrent_file(content, app_config.download_dir)
                 flash("Torrent file added.", "success")
                 _apply_defaults(result)
+                _request_skip_extras(result)
             else:
                 raise ValueError("Paste a magnet link or choose a .torrent file.")
         except (TransmissionError, ValueError) as exc:
@@ -262,6 +266,9 @@ def create_app(
                     message = f"Download limited to {kbps} KB/s."
                 else:
                     message = "Download limit disabled."
+            elif action == "all-files":
+                _download_all_files(torrent_id)
+                message = "Downloading all files."
             elif action == "restart":
                 _client().restart(torrent_id)
                 message = "Torrent restarted."
@@ -349,6 +356,46 @@ def create_app(
 
     def _client() -> TransmissionClient:
         return app.config["MAGNETO_CLIENT"]
+
+    def _list_torrents() -> list[dict]:
+        """The torrent list, after filtering any whose file list has just arrived."""
+        torrents = _client().list_torrents()
+        try:
+            if apply_pending(_client(), torrents):
+                torrents = _client().list_torrents()
+        except TransmissionError:
+            app.logger.warning("could not skip extras; will retry", exc_info=True)
+        return torrents
+
+    def _request_skip_extras(result: object) -> None:
+        """Label a newly added torrent when the add form asked to skip extras."""
+        if request.form.get("skip_extras") != "on":
+            return
+        added = result.get("torrent-added") if isinstance(result, dict) else None
+        torrent_id = added.get("id") if isinstance(added, dict) else None
+        if not isinstance(torrent_id, int):
+            return
+        try:
+            _client().set_labels(torrent_id, [SKIP_EXTRAS_PENDING])
+            # A .torrent file already lists its files, so this filters it at once.
+            apply_pending(_client(), _client().list_torrents())
+        except TransmissionError as exc:
+            flash(f"Torrent added, but extras could not be skipped yet: {exc}", "error")
+
+    def _download_all_files(torrent_id: int) -> None:
+        for torrent in _client().list_torrents():
+            if torrent.get("id") != torrent_id:
+                continue
+            indices = list(range(len(torrent.get("files") or [])))
+            _client().set_files_wanted(torrent_id, indices, wanted=True)
+            labels = [
+                label
+                for label in torrent.get("labels") or []
+                if label not in {SKIP_EXTRAS_PENDING, EXTRAS_SKIPPED}
+            ]
+            _client().set_labels(torrent_id, labels)
+            # A finished torrent stops; start it so the newly wanted files arrive.
+            _client().resume(torrent_id)
 
     def _apply_defaults(result: object) -> None:
         """Give a newly added torrent the configured default rates and seed policy.

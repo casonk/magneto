@@ -76,6 +76,7 @@ Set any of these in the service environment (see `config/magneto.env.example`):
 | `MAGNETO_DEFAULT_SEED_RATIO` | target seed ratio, greater than 0 |
 | `MAGNETO_SETTINGS_FILE` | where defaults saved from the page are stored (default `~/.local/state/magneto/settings.json`); empty hides the panel |
 | `MAGNETO_NO_SEED_BY_DEFAULT` | `1` disables seeding on new torrents and overrides the upload cap and ratio |
+| `MAGNETO_SKIP_EXTRAS_BY_DEFAULT` | `1` (the default) pre-ticks **Skip extras and tracker files**, which downloads only video and subtitles from video torrents, outside extras and sample folders |
 
 Defaults apply only to a newly added torrent, never to a duplicate, and a
 failure to apply them is reported without failing the add.

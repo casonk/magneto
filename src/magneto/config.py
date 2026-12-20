@@ -46,6 +46,7 @@ class AppConfig:
     notify_routes: tuple[tuple[str, str, str | None], ...] = ()
     notify_tag: str | None = None
     no_seed_by_default: bool = False
+    skip_extras_by_default: bool = True
     # Applied to each newly added torrent (not to a duplicate). 0 / None leave the
     # global Transmission setting in force. no_seed_by_default wins over the ratio.
     default_download_limit_kbps: int = 0
@@ -128,6 +129,7 @@ class AppConfig:
             notify_routes=notify_routes,
             notify_tag=os.environ.get("MAGNETO_NOTIFY_TAG") or None,
             no_seed_by_default=_truthy(os.environ.get("MAGNETO_NO_SEED_BY_DEFAULT")),
+            skip_extras_by_default=_truthy(os.environ.get("MAGNETO_SKIP_EXTRAS_BY_DEFAULT", "1")),
             default_download_limit_kbps=_env_kbps("MAGNETO_DEFAULT_DOWNLOAD_LIMIT_KBPS"),
             default_upload_limit_kbps=_env_kbps("MAGNETO_DEFAULT_UPLOAD_LIMIT_KBPS"),
             default_seed_ratio=_env_ratio("MAGNETO_DEFAULT_SEED_RATIO"),

@@ -70,6 +70,22 @@
           <dd>{{ torrent.downloadLimitText }}</dd>
         </div>
       </dl>
+      {% if torrent.skippedFiles %}
+        <div class="skipped-files">
+          <details>
+            <summary>{{ torrent.skippedFiles|length }} file(s) skipped</summary>
+            <ul>
+              {% for name in torrent.skippedFiles %}
+                <li>{{ name }}</li>
+              {% endfor %}
+            </ul>
+          </details>
+          <form method="post" action="{{ url_for('torrent_action', torrent_id=torrent.id, action='all-files') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit">Download all files</button>
+          </form>
+        </div>
+      {% endif %}
       <div class="torrent-settings">
         <form method="post" action="{{ url_for('torrent_action', torrent_id=torrent.id, action='throttle-download') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

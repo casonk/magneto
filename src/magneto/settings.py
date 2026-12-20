@@ -3,7 +3,7 @@
 The environment (``MAGNETO_DEFAULT_*`` and ``MAGNETO_NO_SEED_BY_DEFAULT``) sets
 the starting values. Whatever is saved from the page overrides them, so the
 service never needs an environment change and restart to adjust a default. The
-saved file holds only these four values.
+saved file holds only these values.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ class Defaults:
     upload_kbps: int = 0
     seed_ratio: float | None = None
     no_seed: bool = False
+    skip_extras: bool = True
 
 
 def from_config(config: AppConfig) -> Defaults:
@@ -30,6 +31,7 @@ def from_config(config: AppConfig) -> Defaults:
         upload_kbps=config.default_upload_limit_kbps,
         seed_ratio=config.default_seed_ratio,
         no_seed=config.no_seed_by_default,
+        skip_extras=config.skip_extras_by_default,
     )
 
 
@@ -53,6 +55,7 @@ def load(config: AppConfig) -> Defaults:
             upload_kbps=int(values["upload_kbps"] or 0),
             seed_ratio=float(values["seed_ratio"]) if values["seed_ratio"] else None,
             no_seed=bool(values["no_seed"]),
+            skip_extras=bool(values["skip_extras"]),
         )
     return base
 
