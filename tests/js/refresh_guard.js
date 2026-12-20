@@ -26,7 +26,7 @@ const list = {
     toggle: () => {},
   },
   contains: (el) => el === focus.current,
-  querySelectorAll: () => controls,
+  querySelectorAll: (sel) => (sel.startsWith("details") ? [] : controls),
   addEventListener: () => {},
 };
 

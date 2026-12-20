@@ -20,6 +20,16 @@ One command, one setting: `deploy/deploy.sh up`. The mode is `dev` (the default,
 `config/deploy.example.env` copied to `config/deploy.local.env`, or the environment. Full guide:
 [`docs/deployment.md`](docs/deployment.md).
 
+## Cleaning up tracker files
+
+```bash
+magneto clean          # list only
+magneto clean --apply  # delete what was listed
+```
+
+Searches the library's `.release/` folders and video downloads Transmission no longer lists.
+Subtitles, videos and anything outside those places are left alone. Deletion is permanent.
+
 ## Install
 
 ```bash
@@ -76,6 +86,7 @@ Set any of these in the service environment (see `config/magneto.env.example`):
 | `MAGNETO_DEFAULT_SEED_RATIO` | target seed ratio, greater than 0 |
 | `MAGNETO_SETTINGS_FILE` | where defaults saved from the page are stored (default `~/.local/state/magneto/settings.json`); empty hides the panel |
 | `MAGNETO_NO_SEED_BY_DEFAULT` | `1` disables seeding on new torrents and overrides the upload cap and ratio |
+| `MAGNETO_DEFAULT_FILE_FILTER` | Preselected files for video torrents: `all`; `tracker` skips uploader filler and samples; `extras` (the default) also keeps only video and subtitles outside extras folders |
 
 Defaults apply only to a newly added torrent, never to a duplicate, and a
 failure to apply them is reported without failing the add.

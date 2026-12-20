@@ -3,7 +3,7 @@
 The environment (``MAGNETO_DEFAULT_*`` and ``MAGNETO_NO_SEED_BY_DEFAULT``) sets
 the starting values. Whatever is saved from the page overrides them, so the
 service never needs an environment change and restart to adjust a default. The
-saved file holds only these four values.
+saved file holds only these values.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from magneto.config import AppConfig
+from magneto.filters import FILE_FILTERS, KEEP_ALL
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,12 @@ class Defaults:
     upload_kbps: int = 0
     seed_ratio: float | None = None
     no_seed: bool = False
+    file_filter: str = "extras"
+
+
+def _file_filter(value: object) -> str:
+    """A known choice; anything else downloads every file."""
+    return str(value) if value in FILE_FILTERS else KEEP_ALL
 
 
 def from_config(config: AppConfig) -> Defaults:
@@ -30,6 +37,7 @@ def from_config(config: AppConfig) -> Defaults:
         upload_kbps=config.default_upload_limit_kbps,
         seed_ratio=config.default_seed_ratio,
         no_seed=config.no_seed_by_default,
+        file_filter=_file_filter(config.default_file_filter),
     )
 
 
@@ -53,6 +61,7 @@ def load(config: AppConfig) -> Defaults:
             upload_kbps=int(values["upload_kbps"] or 0),
             seed_ratio=float(values["seed_ratio"]) if values["seed_ratio"] else None,
             no_seed=bool(values["no_seed"]),
+            file_filter=_file_filter(values["file_filter"]),
         )
     return base
 

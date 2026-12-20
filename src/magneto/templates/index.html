@@ -50,6 +50,12 @@
             <label for="torrent_file">Torrent file</label>
             <input id="torrent_file" type="file" name="torrent_file" accept=".torrent,application/x-bittorrent">
           </div>
+          <label for="file-filter">Files to download</label>
+          <select id="file-filter" name="file_filter">
+            {% for value, label in [("all", "Everything"), ("tracker", "Skip tracker files (keep extras)"), ("extras", "Skip tracker files and extras")] %}
+              <option value="{{ value }}" {% if defaults.file_filter == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
           <button class="primary" type="submit">Add torrent</button>
         </form>
       </section>
@@ -67,6 +73,12 @@
             <label for="default-ratio">Target seed ratio (blank = Transmission's global default)</label>
             <input id="default-ratio" type="number" name="seed_ratio" min="0" max="1000" step="0.1" inputmode="decimal" value="{{ defaults.seed_ratio if defaults.seed_ratio else '' }}">
             <label class="checkbox"><input type="checkbox" name="no_seed" {% if defaults.no_seed %}checked{% endif %}> Do not seed after downloading</label>
+            <label for="default-file-filter">Files to download</label>
+            <select id="default-file-filter" name="file_filter">
+              {% for value, label in [("all", "Everything"), ("tracker", "Skip tracker files (keep extras)"), ("extras", "Skip tracker files and extras")] %}
+                <option value="{{ value }}" {% if defaults.file_filter == value %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
             <button class="primary" type="submit">Save defaults</button>
           </form>
         </details>
