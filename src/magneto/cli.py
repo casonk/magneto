@@ -135,16 +135,16 @@ def _recover_stalled(app_config: AppConfig, *, dry_run: bool) -> None:
         print(f"{verb} {len(result.reannounced)} stalled: {', '.join(result.reannounced)}")
 
 
-def _skip_extras(app_config: AppConfig) -> None:
+def _apply_file_filters(app_config: AppConfig) -> None:
     """Filter torrents still waiting on metadata when no page is open to do it."""
     client = _transmission_client(app_config)
     try:
         applied = apply_pending(client, client.list_torrents())
     except TransmissionError as exc:
-        print(f"skipping extras failed: {exc}", file=sys.stderr)
+        print(f"skipping files failed: {exc}", file=sys.stderr)
         return
     if applied:
-        print(f"checked {len(applied)} for extras: {', '.join(applied)}")
+        print(f"checked {len(applied)} for files to skip: {', '.join(applied)}")
 
 
 def _file_completed(
@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         except ConfigurationError as exc:
             raise SystemExit(str(exc)) from exc
         if not getattr(args, "dry_run", False):
-            _skip_extras(app_config)
+            _apply_file_filters(app_config)
         if app_config.reannounce_stalled:
             _recover_stalled(app_config, dry_run=getattr(args, "dry_run", False))
         notified = False

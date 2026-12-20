@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from magneto.config import AppConfig
+from magneto.filters import FILE_FILTERS, KEEP_ALL
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,12 @@ class Defaults:
     upload_kbps: int = 0
     seed_ratio: float | None = None
     no_seed: bool = False
-    skip_extras: bool = True
+    file_filter: str = "extras"
+
+
+def _file_filter(value: object) -> str:
+    """A known choice; anything else downloads every file."""
+    return str(value) if value in FILE_FILTERS else KEEP_ALL
 
 
 def from_config(config: AppConfig) -> Defaults:
@@ -31,7 +37,7 @@ def from_config(config: AppConfig) -> Defaults:
         upload_kbps=config.default_upload_limit_kbps,
         seed_ratio=config.default_seed_ratio,
         no_seed=config.no_seed_by_default,
-        skip_extras=config.skip_extras_by_default,
+        file_filter=_file_filter(config.default_file_filter),
     )
 
 
@@ -55,7 +61,7 @@ def load(config: AppConfig) -> Defaults:
             upload_kbps=int(values["upload_kbps"] or 0),
             seed_ratio=float(values["seed_ratio"]) if values["seed_ratio"] else None,
             no_seed=bool(values["no_seed"]),
-            skip_extras=bool(values["skip_extras"]),
+            file_filter=_file_filter(values["file_filter"]),
         )
     return base
 

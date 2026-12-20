@@ -22,7 +22,7 @@ from flask import (
 
 from magneto import settings as defaults_store
 from magneto.config import AppConfig
-from magneto.filters import EXTRAS_SKIPPED, SKIP_EXTRAS_PENDING, apply_pending
+from magneto.filters import FILES_SKIPPED, PENDING_LABELS, apply_pending
 from magneto.library import REMOVE_AFTER_FILING, awaits_filing, removal_pending
 from magneto.service import ServiceRestartError, restart_transmission_service
 from magneto.transmission import TransmissionClient, TransmissionError
@@ -125,7 +125,7 @@ def create_app(
                 upload_kbps=_parse_upload_limit(request.form.get("upload_kbps", "")),
                 seed_ratio=_parse_seed_ratio(request.form.get("seed_ratio", "")),
                 no_seed=request.form.get("no_seed") == "on",
-                skip_extras=request.form.get("skip_extras") == "on",
+                file_filter=request.form.get("file_filter", "all"),
             )
             defaults_store.save(app_config, chosen)
             flash("Defaults for new torrents saved.", "success")
@@ -205,7 +205,7 @@ def create_app(
                 result = _client().add_magnet(magnet, app_config.download_dir)
                 flash("Torrent added.", "success")
                 _apply_defaults(result)
-                _request_skip_extras(result)
+                _request_file_filter(result)
             elif upload and upload.filename:
                 if not upload.filename.lower().endswith(".torrent"):
                     raise ValueError("Uploaded file must use a .torrent extension.")
@@ -215,7 +215,7 @@ def create_app(
                 result = _client().add_torrent_file(content, app_config.download_dir)
                 flash("Torrent file added.", "success")
                 _apply_defaults(result)
-                _request_skip_extras(result)
+                _request_file_filter(result)
             else:
                 raise ValueError("Paste a magnet link or choose a .torrent file.")
         except (TransmissionError, ValueError) as exc:
@@ -364,23 +364,24 @@ def create_app(
             if apply_pending(_client(), torrents):
                 torrents = _client().list_torrents()
         except TransmissionError:
-            app.logger.warning("could not skip extras; will retry", exc_info=True)
+            app.logger.warning("could not skip files; will retry", exc_info=True)
         return torrents
 
-    def _request_skip_extras(result: object) -> None:
-        """Label a newly added torrent when the add form asked to skip extras."""
-        if request.form.get("skip_extras") != "on":
+    def _request_file_filter(result: object) -> None:
+        """Label a newly added torrent with the add form's choice of files to skip."""
+        label = PENDING_LABELS.get(request.form.get("file_filter", ""))
+        if not label:
             return
         added = result.get("torrent-added") if isinstance(result, dict) else None
         torrent_id = added.get("id") if isinstance(added, dict) else None
         if not isinstance(torrent_id, int):
             return
         try:
-            _client().set_labels(torrent_id, [SKIP_EXTRAS_PENDING])
+            _client().set_labels(torrent_id, [label])
             # A .torrent file already lists its files, so this filters it at once.
             apply_pending(_client(), _client().list_torrents())
         except TransmissionError as exc:
-            flash(f"Torrent added, but extras could not be skipped yet: {exc}", "error")
+            flash(f"Torrent added, but files could not be skipped yet: {exc}", "error")
 
     def _download_all_files(torrent_id: int) -> None:
         for torrent in _client().list_torrents():
@@ -391,7 +392,7 @@ def create_app(
             labels = [
                 label
                 for label in torrent.get("labels") or []
-                if label not in {SKIP_EXTRAS_PENDING, EXTRAS_SKIPPED}
+                if label not in {*PENDING_LABELS.values(), FILES_SKIPPED}
             ]
             _client().set_labels(torrent_id, labels)
             # A finished torrent stops; start it so the newly wanted files arrive.
