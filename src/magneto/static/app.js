@@ -35,6 +35,16 @@
     timer = window.setTimeout(refresh, interval);
   };
 
+  // With no `selected` attribute a browser shows the first enabled option, so compare
+  // against that; `defaultSelected` alone would read such a select as edited forever.
+  const isChanged = (select) => {
+    const options = Array.from(select.options);
+    if (select.multiple) return options.some((o) => o.selected !== o.defaultSelected);
+    let initial = options.findIndex((o) => o.defaultSelected);
+    if (initial < 0) initial = options.findIndex((o) => !o.disabled);
+    return select.selectedIndex !== initial;
+  };
+
   // The list is replaced wholesale, which would discard a half-made choice or typed
   // number in a per-torrent control. Hold the refresh while one is focused or changed.
   const isEditing = () => {
@@ -51,7 +61,7 @@
         continue;
       }
       if (control.tagName === "SELECT") {
-        if (Array.from(control.options).some((o) => o.selected !== o.defaultSelected)) {
+        if (isChanged(control)) {
           return true;
         }
       } else if (control.type === "checkbox" || control.type === "radio") {
