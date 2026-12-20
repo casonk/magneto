@@ -34,6 +34,9 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
   daemon restart, wait for fresh RPC health, and rate-limit persistent recovery
   attempts with a cooldown rather than suppressing them for the incident's
   entire lifetime.
+- `network-online.target` is not VPN readiness. Order the Transmission egress
+  guard after the host's VPN-connect unit, then keep Transmission ordered after
+  the guard so startup announces cannot race tunnel establishment.
 - Two adjacent buttons that differ only by whether files are deleted ("Remove" vs "Cancel") are an
   accident waiting to happen. Label the consequence, and make the server require an explicit
   confirmation for the irreversible one rather than trusting the UI.
