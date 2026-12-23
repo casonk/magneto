@@ -10,7 +10,6 @@ Mark items `[x]` when complete and move them to Done.
 
 ## Pending
 
-- [ ] [codecov:2026-11-20] **Raise patch coverage on PR #36: 50% patched, 1 changed lines have no test coverage.** Files: src/magneto/transmission.py (1 missing, 50%). Add tests for the uncovered lines. (codecov-pr:36, https://github.com/casonk/magneto/pull/36#issuecomment-7048900820)
 - [ ] [manual:2026-10-15] **Ask GitHub Support to purge pre-rewrite commits** — this
   repository's published history was rewritten (most recently on 2026-10-15,
   to remove per-commit AI attribution trailers). GitHub keeps serving the old
@@ -18,12 +17,14 @@ Mark items `[x]` when complete and move them to Done.
   of earlier pull requests, until Support garbage-collects them. The request
   is filed once for the whole portfolio from traction-control's backlog; mark
   this done when an old hash returns 404 here. Never push an old clone's
-  history back.
+  history back. **Requires human:** file (or confirm filed) the GitHub Support purge request.
 
 ## In Progress
 
 ## Done
 
+- [x] [codecov:2026-11-20] **Patch coverage on PR #36.** The uncovered timestamp line in
+  `transmission.py` now has a test.
 - [x] [manual:2026-12-23] **Run CI jobs only when relevant files change.** Jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - [x] [manual:2026-10-26] **Add per-torrent download rate presets.** Magneto
   can set or clear Transmission's per-torrent download limit from the torrent
