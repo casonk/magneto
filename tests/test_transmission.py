@@ -226,3 +226,14 @@ def test_normalize_torrent_shows_metadata_and_tracker_status():
     assert torrent["statusLabel"] == "Fetching metadata"
     assert torrent["metadataText"] == "0.0%"
     assert torrent["trackerStatus"] == "tracker.example: IPv4 connection failed"
+
+
+def test_format_timestamp_shows_local_time_and_a_dash_for_unset():
+    from datetime import datetime
+
+    from magneto.transmission import format_timestamp
+
+    moment = datetime(2026, 1, 2, 3, 4).astimezone()
+
+    assert format_timestamp(int(moment.timestamp())) == "2026-01-02 03:04"
+    assert format_timestamp(0) == "-"
