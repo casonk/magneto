@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Web pages use the portfolio's one content width (70rem), so pages line up with each other on desktop.
+
 ### Changed
 - CI: jobs are skipped when a change cannot affect them (rules in `ci.yml`).
 - Add `magneto clean`, which lists tracker files left in the library's `.release/` folders and in unlisted video downloads; `--apply` deletes them.
