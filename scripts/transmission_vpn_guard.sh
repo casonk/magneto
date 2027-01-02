@@ -184,7 +184,11 @@ render_rules() {
     loopback_rules+="    meta skuid ${uid} oifname \"lo\" tcp sport ${rpc_port} counter accept"
   fi
   if truthy "$allow_vpn_transport"; then
-    vpn_transport_rules="    meta skuid ${uid} meta mark ${vpn_transport_fwmark} udp dport ${vpn_transport_port} counter accept"
+    # Cilium (K3s) rewrites bits 0x0f00 of the mark on locally generated packets before this
+    # chain sees them (0xe1f1 arrives as 0xecf1), so compare the mark without those bits.
+    local mark_mask=0xfffff0ff masked_mark
+    printf -v masked_mark '0x%08x' "$((vpn_transport_fwmark & mark_mask))"
+    vpn_transport_rules="    meta skuid ${uid} meta mark & ${mark_mask} == ${masked_mark} udp dport ${vpn_transport_port} counter accept"
   else
     vpn_transport_rules=""
   fi

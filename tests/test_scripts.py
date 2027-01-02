@@ -48,7 +48,9 @@ def test_vpn_guard_render_restricts_transmission_to_vpn_interface():
 
     assert result.returncode == 0, result.stderr
     assert 'meta skuid 1234 oifname "nordlynx" counter accept' in result.stdout
-    assert "meta skuid 1234 meta mark 0xe1f1 udp dport 51820 counter accept" in result.stdout
+    assert (
+        "meta skuid 1234 meta mark & 0xfffff0ff == 0x0000e0f1 udp dport 51820 counter accept"
+    ) in result.stdout
     assert (
         'meta skuid 1234 oifname "lo" ip daddr 127.0.0.53 udp dport 53 counter accept'
         in result.stdout
