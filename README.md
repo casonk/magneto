@@ -205,6 +205,10 @@ only for systemd-resolved DNS requests and Transmission RPC responses on port
 `9091`; if NordVPN drops, torrent traffic is rejected instead of falling back to
 the normal gateway.
 
+The mark is compared without bits `0x0f00`: on a host running K3s with Cilium, Cilium rewrites those bits before
+the guard sees the packet (`0xe1f1` arrives as `0xecf1`), and an exact match rejects every tunneled packet while the
+VPN itself still looks healthy.
+
 Do not target the Flatpak/GTK Transmission app when it runs as your normal login
 user. A UID-based guard on your login user would affect the whole desktop
 session, not just Transmission.

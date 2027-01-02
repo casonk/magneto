@@ -59,3 +59,6 @@ Unlike `CHATHISTORY.md`, this file should keep only reusable lessons that should
 - The app's Host-header guard refuses the pod's own address, so the readiness probe must send `Host: 127.0.0.1`.
 - Carry Transmission's password into the cluster one file per value (`kubectl create secret --from-file=DIR`);
   `--from-env-file` keeps quotes literally and corrupts a password containing them.
+- Other software shares the packet mark. Cilium overwrites bits `0x0f00` on locally generated packets, so match a
+  foreign firewall mark under a mask. The symptom was silent: packets entered the VPN interface, no reply came, and the
+  guard's reject counter rose one for one with its accept counter.
